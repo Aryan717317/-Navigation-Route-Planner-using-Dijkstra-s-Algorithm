@@ -1,15 +1,13 @@
 /**
  * ============================================================================
- *  main.js — Application Entry Point
+ *  main.js — Application Entry-Point  (Multi-Algorithm Edition)
  * ============================================================================
  *
- *  Wires together the three major subsystems:
- *    1. MapData    → builds the weighted Graph
- *    2. RoutePlanner → Dijkstra engine operating on the Graph
- *    3. UIController → handles DOM / canvas rendering
- *
- *  This file mirrors the `int main()` of a C++ application — it owns the
- *  initialisation sequence but contains no business logic itself.
+ *  Bootstraps the application:
+ *    1.  Load the city map graph.
+ *    2.  Create the RoutePlanner (facade over all 5 algorithms).
+ *    3.  Create the UIController and wire callbacks.
+ *    4.  Draw the initial map and display info.
  * ============================================================================
  */
 
@@ -17,37 +15,38 @@ import { loadCityMap, getMapInfo } from './data/MapData.js';
 import { RoutePlanner }            from './engine/RoutePlanner.js';
 import { UIController }            from './ui/UIController.js';
 
-document.addEventListener('DOMContentLoaded', () => {
-    // ── 1. Load the simulated road network ────────────────────────────
-    const graph   = loadCityMap();
-    const mapInfo = getMapInfo();
+/* ── 1. Load graph ──────────────────────────────────────────────────────── */
+const graph   = loadCityMap();
+const mapInfo = getMapInfo();
 
-    console.log(`[NavEngine] Loaded "${mapInfo.name}": ${graph.nodeCount} nodes, ${graph.edgeCount} edges`);
-    console.log(graph.toString());
+/* ── 2. Create engine ───────────────────────────────────────────────────── */
+const planner = new RoutePlanner(graph);
 
-    // ── 2. Instantiate the pathfinding engine ─────────────────────────
-    const planner = new RoutePlanner(graph);
+/* ── 3. Create UI ───────────────────────────────────────────────────────── */
+const ui = new UIController(graph);
 
-    // ── 3. Instantiate the UI controller ──────────────────────────────
-    const ui = new UIController(graph);
-    ui.setMapInfo(mapInfo, graph.nodeCount, graph.edgeCount);
+/* ── 4. Wire callbacks & start ──────────────────────────────────────────── */
+ui.init(
+    // onCompute — single algorithm run
+    (source, destination, algoId) => {
+        return planner.computeShortestPath(source, destination, algoId);
+    },
 
-    // ── 4. Connect UI → Engine via callback ───────────────────────────
-    ui.init((source, destination) => {
-        console.log(`[NavEngine] Computing route: ${source} → ${destination}`);
+    // onCompareAll — run all 5 algorithms
+    (source, destination) => {
+        return planner.compareAll(source, destination);
+    }
+);
 
-        const t0     = performance.now();
-        const result = planner.computeShortestPath(source, destination);
-        const t1     = performance.now();
+/* ── 5. Map info panel ──────────────────────────────────────────────────── */
+const nodeCount = graph.getNodes().length;
+const edgeCount = [...graph.adjacencyList.values()]
+    .reduce((sum, edges) => sum + edges.length, 0) / 2;
 
-        console.log(`[NavEngine] Result in ${(t1 - t0).toFixed(2)} ms:`,
-            result.reachable
-                ? `${result.path.join(' → ')}  (${result.totalDistance} km)`
-                : result.error
-        );
+ui.setMapInfo(mapInfo, nodeCount, edgeCount);
 
-        return result;
-    });
-
-    console.log('[NavEngine] Navigation Route Planner ready.');
-});
+console.log(
+    '%c🗺️ Navigation Route Planner (Multi-Algorithm Edition) loaded!',
+    'color: #00e5ff; font-size: 14px; font-weight: bold'
+);
+console.log(`   ${nodeCount} locations, ${Math.round(edgeCount)} roads, 5 algorithms ready.`);

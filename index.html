@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Navigation Route Planner</title>
+    <title>Navigation Route Planner — Multi-Algorithm</title>
     <link rel="stylesheet" href="css/styles.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -19,13 +19,13 @@
         <div class="header__brand">
             <span class="header__icon">🧭</span>
             <h1 class="header__title">NAV<span class="accent">ROUTE</span></h1>
-            <span class="header__subtitle">Shortest-Path Navigation Engine</span>
+            <span class="header__subtitle">Multi-Algorithm Navigation Engine</span>
         </div>
         <div class="header__badge" id="map-info">Loading map…</div>
     </header>
 
     <!-- ═══════════════════════════════════════════════════════════════
-         MAIN LAYOUT  —  Sidebar + Map Canvas
+         MAIN LAYOUT
     ═══════════════════════════════════════════════════════════════ -->
     <main class="app">
 
@@ -63,7 +63,23 @@
                 </div>
             </section>
 
-            <!-- Error Panel (hidden by default) -->
+            <!-- ─── Algorithm Selector ────────────────────────────── -->
+            <section class="panel algo-selector-panel">
+                <h2 class="panel__heading">Select Algorithm</h2>
+                <div class="algo-options" id="algo-options">
+                    <!-- Populated by JS -->
+                </div>
+                <div class="algo-detail" id="algo-detail">
+                    <!-- Shows description of selected algo -->
+                </div>
+                <div class="btn-row" style="margin-top:12px">
+                    <button id="compare-btn" class="btn btn--compare" title="Run all 5 algorithms and compare">
+                        <span class="btn-icon">📊</span> Compare All
+                    </button>
+                </div>
+            </section>
+
+            <!-- Error Panel (hidden) -->
             <section id="error-panel" class="panel error-panel hidden">
                 <div class="error-content">
                     <span class="error-icon">⚠️</span>
@@ -74,20 +90,25 @@
             <!-- Welcome Panel -->
             <section id="welcome-panel" class="panel welcome-panel">
                 <h3>Welcome, Navigator</h3>
-                <p>Select a <strong>source</strong> and <strong>destination</strong> from the
-                   dropdowns above, then click <em>Compute Route</em> to find the shortest path
-                   using <strong>Dijkstra's Algorithm</strong>.</p>
+                <p>Select a <strong>source</strong> and <strong>destination</strong>,
+                   choose an <strong>algorithm</strong>, then click <em>Compute Route</em>.
+                   Use <em>Compare All</em> to see how all 5 algorithms perform on the same query.</p>
                 <div class="welcome-features">
                     <div class="feature"><span>📍</span> 25 Locations</div>
                     <div class="feature"><span>🛣️</span> 45+ Roads</div>
-                    <div class="feature"><span>⚡</span> Dijkstra's Algorithm</div>
-                    <div class="feature"><span>🗺️</span> Live Map View</div>
+                    <div class="feature"><span>⚡</span> 5 Algorithms</div>
+                    <div class="feature"><span>📊</span> Side-by-Side</div>
                 </div>
             </section>
 
-            <!-- Result Panel (hidden by default) -->
+            <!-- ─── Single Result Panel (hidden) ──────────────────── -->
             <section id="result-panel" class="panel result-panel hidden">
-                <h2 class="panel__heading">Route Found</h2>
+                <h2 class="panel__heading" id="result-heading">Route Found</h2>
+
+                <!-- Algorithm metadata bar -->
+                <div class="result-algo-bar" id="result-algo-bar">
+                    <!-- Filled by JS -->
+                </div>
 
                 <div class="result-summary">
                     <div class="summary-item">
@@ -98,24 +119,47 @@
                         <span class="summary-label">Hops</span>
                         <span class="summary-value" id="hop-count">—</span>
                     </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Time</span>
+                        <span class="summary-value" id="exec-time">—</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="summary-label">Iterations</span>
+                        <span class="summary-value" id="iterations">—</span>
+                    </div>
                 </div>
+
+                <!-- Algorithm note -->
+                <div class="algo-note" id="algo-note"></div>
 
                 <div class="route-list" id="route-steps">
                     <!-- Populated dynamically -->
                 </div>
             </section>
 
-            <!-- Algorithm Info -->
-            <section class="panel algo-panel">
-                <h3>How It Works</h3>
-                <ol class="algo-steps">
-                    <li>Locations are modelled as <strong>graph nodes</strong>.</li>
-                    <li>Roads become <strong>weighted edges</strong> (distance in km).</li>
-                    <li><strong>Dijkstra's Algorithm</strong> expands the nearest unvisited node via a min-heap priority queue.</li>
-                    <li>The optimal path and total distance are reconstructed from the predecessor map.</li>
-                </ol>
-                <p class="algo-complexity">Time Complexity: <code>O((V + E) log V)</code></p>
+            <!-- ─── Comparison Panel (hidden) ─────────────────────── -->
+            <section id="comparison-panel" class="panel comparison-panel hidden">
+                <h2 class="panel__heading">Algorithm Comparison</h2>
+                <div class="comparison-table-wrap">
+                    <table class="comparison-table" id="comparison-table">
+                        <thead>
+                            <tr>
+                                <th>Algorithm</th>
+                                <th>Distance</th>
+                                <th>Hops</th>
+                                <th>Time</th>
+                                <th>Iterations</th>
+                                <th>Optimal?</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparison-tbody">
+                            <!-- Filled by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="comparison-notes" id="comparison-notes"></div>
             </section>
+
         </aside>
 
         <!-- ─── MAP CANVAS ───────────────────────────────────────── -->
@@ -135,12 +179,10 @@
          FOOTER
     ═══════════════════════════════════════════════════════════════ -->
     <footer class="footer">
-        <p>Navigation Route Planner · Dijkstra's Algorithm · Graph-Based Pathfinding · 2026</p>
+        <p>Navigation Route Planner · BFS · Dijkstra · Bellman-Ford · A* · Floyd-Warshall · 2026</p>
     </footer>
 
-    <!-- ═══════════════════════════════════════════════════════════════
-         SCRIPTS (ES Modules)
-    ═══════════════════════════════════════════════════════════════ -->
+    <!-- Scripts -->
     <script type="module" src="js/main.js"></script>
 
 </body>
